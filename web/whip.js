@@ -91,6 +91,13 @@ export class WhipPublisher {
     const pc = new RTCPeerConnection({ bundlePolicy: 'max-bundle' });
     this.pc = pc;
 
+    try {
+      const caps = RTCRtpSender.getCapabilities('video');
+      this.caps = [...new Set((caps && caps.codecs ? caps.codecs : []).map((c) => c.mimeType.replace('video/', '')))];
+    } catch {
+      this.caps = [];
+    }
+
     for (const track of stream.getTracks()) pc.addTrack(track);
     preferH264(pc);
 

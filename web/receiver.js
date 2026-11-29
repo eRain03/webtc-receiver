@@ -303,9 +303,10 @@ function setPushState(state) {
   ui.push.setAttribute('aria-pressed', String(state === 'live' || state === 'starting' || state === 'connecting'));
 }
 
-function showRtmp(url, codec = '') {
+function showRtmp(url, codec = '', caps = []) {
   ui.rtmpUrl.textContent = url || '';
-  ui.rtmpLabel.textContent = codec ? `RTMP · ${codec}` : 'RTMP';
+  const hint = codec && codec !== 'H264' && caps.length ? `（可用编码：${caps.join(' / ')}）` : '';
+  ui.rtmpLabel.textContent = codec ? `RTMP · ${codec}${hint}` : 'RTMP';
   ui.rtmp.classList.toggle('hidden', !url);
   ui.copyRtmp.textContent = '复制';
 }
@@ -361,7 +362,7 @@ async function togglePush() {
     if (publisher !== p) return;
     setPushState('live');
     console.info('[push] codec', p.codec);
-    showRtmp(info.rtmp || '', p.codec || '');
+    showRtmp(info.rtmp || '', p.codec || '', p.caps || []);
   } catch (err) {
     const current = publisher;
     publisher = null;
