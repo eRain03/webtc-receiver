@@ -21,6 +21,17 @@ const ICE = {
   iceCandidatePoolSize: 6,
 };
 
+
+const CODEC_NAMES = {
+  'video/H264': 'H264',
+  'video/VP8': 'VP8',
+  'video/VP9': 'VP9',
+  'video/AV1': 'AV1',
+  'video/H265': 'H265',
+};
+
+const shortCodec = (mime) => (mime ? CODEC_NAMES[mime] || mime.replace('video/', '') : '');
+
 const STATE_TEXT = {
   new: '准备中',
   connecting: '连接中',
@@ -210,7 +221,13 @@ export class Link {
         let rtt = null;
         let inbound = null;
         let outbound = null;
+        const codecs = new Map();
+
         for (const r of (await this.pc.getStats()).values()) {
+          if (r.type === 'codec') {
+            codecs.set(r.id, r.mimeType);
+            continue;
+          }
           if (r.type === 'candidate-pair' && r.state === 'succeeded' && r.currentRoundTripTime != null) {
             rtt = r.currentRoundTripTime;
           }
@@ -219,7 +236,10 @@ export class Link {
           if (r.type === 'outbound-rtp') outbound = r;
         }
 
+        const media = inbound || outbound;
+        const codec = shortCodec(media && media.codecId ? codecs.get(media.codecId) : '');
         const parts = [];
+        if (codec) parts.push(codec);
         if (rtt != null) parts.push(rtt < 0.001 ? '<1 ms' : `${Math.round(rtt * 1000)} ms`);
 
         let bps = 0;
