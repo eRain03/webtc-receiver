@@ -2212,7 +2212,7 @@ dependencies = [
 
 [[package]]
 name = "webtc-receiver"
-version = "1.5.0"
+version = "1.5.2"
 dependencies = [
  "serde_json",
  "tao",

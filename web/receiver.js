@@ -68,6 +68,10 @@ let queued = false;
 
 let publisher = null;
 let mediaRunning = false;
+let inboundFps = 0;
+let pushFps = -1;
+let pushWatchdog = 0;
+let canvasPump = null;
 
 const SERVER_KEY = 'webtc-server';
 let wsUrl = localStorage.getItem(SERVER_KEY) || RUNTIME.ws || '';
@@ -330,12 +334,81 @@ async function killMedia() {
 }
 
 async function stopPublish(kill = true) {
+  clearInterval(pushWatchdog);
+  pushWatchdog = 0;
+  stopCanvas();
+  pushFps = -1;
   const current = publisher;
   publisher = null;
   if (current) await current.stop();
   showRtmp('');
   if (kill) await killMedia();
   setPushState('off');
+}
+
+
+// 兜底：某些 WebView2 上中继（remote track 再编码）出不了帧，改用 canvas 重绘再编码
+function makeCanvasStream(video) {
+  const width = Math.min(1280, video.videoWidth || 640);
+  const height = Math.round((width / (video.videoWidth || 640)) * (video.videoHeight || 360)) || 360;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d', { alpha: false });
+  if (!ctx) return null;
+
+  const draw = () => {
+    try {
+      ctx.drawImage(video, 0, 0, width, height);
+    } catch {}
+  };
+  draw();
+  const pump = setInterval(draw, 33);
+  canvasPump = pump;
+
+  const captured = canvas.captureStream(30);
+  const audio = ui.remote.srcObject ? ui.remote.srcObject.getAudioTracks() : [];
+  return new MediaStream([...captured.getVideoTracks(), ...audio]);
+}
+
+function stopCanvas() {
+  clearInterval(canvasPump);
+  canvasPump = null;
+}
+
+function watchPush(p) {
+  clearInterval(pushWatchdog);
+  let zeros = 0;
+  pushWatchdog = setInterval(() => {
+    if (publisher !== p) {
+      clearInterval(pushWatchdog);
+      return;
+    }
+    if (pushFps > 0) {
+      zeros = 0;
+      return;
+    }
+    zeros += 1;
+    if (zeros < 3) return;
+
+    clearInterval(pushWatchdog);
+    if (p.canvas) {
+      setPushState('error');
+      ui.rtmpLabel.textContent = '推流失败';
+      ui.rtmpUrl.textContent = `编码器没有输出画面（入流 ${inboundFps}fps），换 canvas 也不行`;
+      ui.rtmp.classList.remove('hidden');
+      return;
+    }
+    if (inboundFps <= 0) {
+      setPushState('error');
+      ui.rtmpLabel.textContent = '推流失败';
+      ui.rtmpUrl.textContent = '通话画面本身没有帧（入流 0fps），先把通话恢复再推流';
+      ui.rtmp.classList.remove('hidden');
+      return;
+    }
+    console.warn('[push] 0fps，改用 canvas 重新推流');
+    void startPush(true);
+  }, 1000);
 }
 
 async function togglePush() {
@@ -345,11 +418,23 @@ async function togglePush() {
   }
   if (!link || !ui.remote.srcObject) return;
 
+  await startPush(false);
+}
+
+async function startPush(useCanvas) {
+  if (publisher) {
+    const previous = publisher;
+    publisher = null;
+    await previous.stop();
+  }
   setPushState('starting');
   try {
     const info = await api('/api/publish', 'POST');
     mediaRunning = true;
     if (!info.whip) throw new Error('没有拿到 WHIP 地址');
+
+    const stream = useCanvas ? makeCanvasStream(ui.remote) : ui.remote.srcObject;
+    if (!stream) throw new Error('无法创建画布流');
 
     const p = new WhipPublisher({
       url: info.whip,
@@ -358,16 +443,19 @@ async function togglePush() {
       },
       onProgress: (progress) => {
         if (publisher !== p || !progress) return;
+        pushFps = progress.fps;
         const size = progress.width ? `${progress.width}x${progress.height}` : '';
-        ui.rtmpLabel.textContent = ['RTMP', p.codec, size, `${progress.fps}fps`].filter(Boolean).join(' · ');
+        ui.rtmpLabel.textContent = ['RTMP', p.codec, useCanvas ? 'canvas' : '', size, `${progress.fps}fps`].filter(Boolean).join(' · ');
       },
     });
+    p.canvas = useCanvas;
     publisher = p;
-    await p.start(ui.remote.srcObject);
+    await p.start(stream);
     if (publisher !== p) return;
     setPushState('live');
-    console.info('[push] codec', p.codec);
+    console.info('[push] codec', p.codec, 'canvas', useCanvas);
     showRtmp(info.rtmp || '', p.codec || '', p.caps || []);
+    watchPush(p);
   } catch (err) {
     const current = publisher;
     publisher = null;
@@ -626,8 +714,9 @@ async function startCall() {
           show('home', '连接失败，请重试');
         }
       },
-      onStats: (text) => {
+      onStats: (text, data) => {
         if (text) ui.badge.textContent = text;
+        if (data) inboundFps = data.fps;
       },
     });
     await link.start(true);

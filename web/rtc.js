@@ -258,7 +258,13 @@ export class Link {
         if (bps >= 1e6) parts.push(`${(bps / 1e6).toFixed(1)} Mbps`);
         else if (bps >= 1000) parts.push(`${Math.round(bps / 1000)} kbps`);
 
-        this.onStats?.(parts.join(' · '));
+        this.onStats?.(parts.join(' · '), {
+          codec,
+          rtt: rtt != null ? Math.round(rtt * 1000) : null,
+          fps: media ? Math.round(media.framesPerSecond || 0) : 0,
+          height: media ? media.frameHeight || 0 : 0,
+          bps: Math.round(bps),
+        });
       } catch {}
       if (!this.closed) this.statsTimer = setTimeout(tick, 1000);
     };
