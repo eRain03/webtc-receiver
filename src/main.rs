@@ -11,6 +11,16 @@ use std::time::Duration;
 use mediamtx::Manager;
 
 fn main() {
+    // WebKitGTK 在部分驱动/合成器下会白屏，关掉 dmabuf 渲染与合成，必须在创建窗口前设置
+    #[cfg(target_os = "linux")]
+    {
+        // 单线程阶段设置环境变量，安全
+        unsafe {
+            std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+            std::env::set_var("WEBKIT_DISABLE_COMPOSITING_MODE", "1");
+        }
+    }
+
     let args: Vec<String> = std::env::args().collect();
     let no_window = args.iter().any(|arg| arg == "--no-window");
     let ws = arg_value(&args, "--server").unwrap_or_else(mediamtx::default_server);

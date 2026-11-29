@@ -22,6 +22,9 @@ pub fn serve(server: tiny_http::Server, manager: Arc<Manager>, runtime: Runtime)
 fn handle(mut request: Request, manager: &Manager, runtime: &Runtime) {
     let method = request.method().clone();
     let raw = request.url().to_string();
+    if !path_starts_with_api(&raw) {
+        println!("[http] {raw}");
+    }
     let (path, query) = match raw.split_once('?') {
         Some((path, query)) => (path, query),
         None => (raw.as_str(), ""),
@@ -120,6 +123,10 @@ fn json(request: Request, status: u16, body: String) {
         .with_header(header("content-type", "application/json; charset=utf-8"))
         .with_header(header("cache-control", "no-store"));
     let _ = request.respond(response);
+}
+
+fn path_starts_with_api(url: &str) -> bool {
+    url.starts_with("/api/")
 }
 
 fn query_param<'a>(query: &'a str, key: &str) -> Option<&'a str> {
