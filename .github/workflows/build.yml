@@ -1,0 +1,51 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch MediaMTX
+        shell: pwsh
+        run: |
+          $version = "1.21.4"
+          $url = "https://github.com/bluenviron/mediamtx/releases/download/v$version/mediamtx_v${version}_windows_amd64.zip"
+          Invoke-WebRequest -Uri $url -OutFile mediamtx.zip
+          Expand-Archive mediamtx.zip -DestinationPath mediamtx -Force
+          Copy-Item mediamtx/mediamtx.exe vendor/mediamtx.bin -Force
+          Get-Item vendor/mediamtx.bin | Select-Object Name, Length
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build
+        run: cargo build --release
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/release/webtc-receiver.exe dist/
+          Copy-Item config.json dist/config.json
+          Compress-Archive -Path dist/* -DestinationPath webtc-receiver-windows-x64.zip -Force
+          Get-Item webtc-receiver-windows-x64.zip | Select-Object Name, Length
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: webtc receiver (latest)
+          body: |
+            Windows x64 接收端：解压后运行 `webtc-receiver.exe`，密码 `Underwood`。
+            默认接听服务器 `ws://127.0.0.1:8787/ws`，可在同目录 `config.json` 改。
+          files: webtc-receiver-windows-x64.zip
+          make_latest: true

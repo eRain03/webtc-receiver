@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f7f8fa" />
+  <meta name="color-scheme" content="light" />
+  <title>接听端</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <main id="gate" class="stage">
+    <p class="label">接听端</p>
+    <input id="pw" class="pw-input" type="password" placeholder="密码" autocomplete="off"
+           spellcheck="false" aria-label="密码" autofocus />
+    <button id="enter" class="primary" type="button">进入</button>
+    <p id="gateMsg" class="note"></p>
+  </main>
+
+  <main id="home" class="stage hidden">
+    <button id="create" class="primary" type="button">创建通话</button>
+    <p id="homeMsg" class="note"></p>
+  </main>
+
+  <main id="lobby" class="stage hidden">
+    <p class="label">接听码</p>
+    <div id="code" class="code">----</div>
+    <p id="lobbyMsg" class="note">在发送端输入此码</p>
+    <button id="cancel" class="ghost" type="button">取消</button>
+  </main>
+
+  <section id="call" class="call hidden editable">
+    <div id="viewer" class="viewer">
+      <video id="remote" autoplay playsinline></video>
+      <div id="mask" class="mask"><span class="mask-handle" title="拖动缩放"></span></div>
+      <div id="badge" class="badge">连接中</div>
+      <div class="topbar">
+        <button id="push" class="push" type="button" aria-pressed="false">
+          <span class="dot"></span><span id="pushLabel">推流</span>
+        </button>
+        <button id="hangup" class="hangup" type="button">结束通话</button>
+      </div>
+    </div>
+    <p id="instruction" class="instruction" aria-live="polite"></p>
+    <div id="rtmp" class="rtmp hidden">
+      <span class="rtmp-label">RTMP</span>
+      <code id="rtmpUrl"></code>
+      <button id="copyRtmp" class="ghost" type="button">复制</button>
+    </div>
+    <div id="controls" class="controls">
+      <button class="cmd" type="button" data-cmd="left">左摇头</button>
+      <button class="cmd" type="button" data-cmd="right">右摇头</button>
+      <button class="cmd" type="button" data-cmd="open">张嘴</button>
+    </div>
+  </section>
+
+  <script src="/runtime.js"></script>
+  <script type="module" src="/receiver.js"></script>
+</body>
+</html>
