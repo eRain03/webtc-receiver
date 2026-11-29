@@ -94,6 +94,18 @@ fn handle(mut request: Request, manager: &Manager, runtime: &Runtime) {
             };
             json(request, 200, body.to_string())
         }
+        (Method::Get, "/api/log") => {
+            let lines = query_param(query, "lines")
+                .and_then(|value| value.parse::<usize>().ok())
+                .unwrap_or(300)
+                .min(3000);
+            let path = crate::mediamtx::log_path();
+            let raw = std::fs::read_to_string(&path).unwrap_or_default();
+            let mut tail: Vec<&str> = raw.lines().rev().take(lines).collect();
+            tail.reverse();
+            let body = format!("{}\n{}", path.display(), tail.join("\n"));
+            text(request, "text/plain; charset=utf-8", &body);
+        }
         (Method::Post, "/api/stop") => {
             manager.stop();
             json(request, 200, "{\"ok\":true}".to_string());

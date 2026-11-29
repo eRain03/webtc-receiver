@@ -67,9 +67,13 @@ impl Manager {
             .arg(&config)
             .current_dir(&dir)
             .stdin(Stdio::null())
-            .stdout(Stdio::null());
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        // MediaMTX 默认把日志写到 stdout，这里把 stdout/stderr 都落到文件
         if let Ok(log) = fs::File::create(dir.join("mediamtx.log")) {
-            command.stderr(Stdio::from(log));
+            if let Ok(err) = log.try_clone() {
+                command.stdout(Stdio::from(log)).stderr(Stdio::from(err));
+            }
         }
         #[cfg(windows)]
         {
@@ -170,6 +174,10 @@ fn work_dir() -> PathBuf {
     std::env::temp_dir().join("webtc-receiver")
 }
 
+pub fn log_path() -> PathBuf {
+    work_dir().join("mediamtx.log")
+}
+
 fn log_tail(dir: &std::path::Path, lines: usize) -> String {
     let text = fs::read_to_string(dir.join("mediamtx.log")).unwrap_or_default();
     let mut tail: Vec<&str> = text
@@ -219,7 +227,7 @@ fn ensure_binary() -> Result<PathBuf, String> {
 
 fn config_yaml(whip: u16, rtmp: u16, udp: u16) -> String {
     format!(
-        "logLevel: warn\n\
+        "logLevel: debug\n\
 api: false\n\
 metrics: false\n\
 pprof: false\n\

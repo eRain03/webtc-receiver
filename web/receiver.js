@@ -43,6 +43,11 @@ const ui = {
   recordLabel: $('#recordLabel'),
   rec: $('#rec'),
   recPath: $('#recPath'),
+  logBtn: $('#logBtn'),
+  logBox: $('#logBox'),
+  logText: $('#logText'),
+  logCopy: $('#logCopy'),
+  logClose: $('#logClose'),
   copyRec: $('#copyRec'),
 };
 
@@ -585,6 +590,29 @@ ui.copyRec.addEventListener('click', async () => {
     setTimeout(() => { ui.copyRec.textContent = '复制'; }, 1200);
   } catch {
     ui.copyRec.textContent = '复制失败';
+  }
+});
+
+ui.logBtn.addEventListener('click', async () => {
+  try {
+    const text = await fetch('/api/log?lines=300').then((response) => response.text());
+    ui.logText.textContent = text;
+    ui.logBox.classList.remove('hidden');
+    ui.logText.scrollTop = ui.logText.scrollHeight;
+  } catch (err) {
+    console.warn('[log]', err);
+  }
+});
+
+ui.logClose.addEventListener('click', () => ui.logBox.classList.add('hidden'));
+
+ui.logCopy.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(ui.logText.textContent);
+    ui.logCopy.textContent = '已复制';
+    setTimeout(() => { ui.logCopy.textContent = '复制'; }, 1200);
+  } catch {
+    ui.logCopy.textContent = '复制失败';
   }
 });
 

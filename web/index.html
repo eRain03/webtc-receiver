@@ -59,6 +59,7 @@
       <span id="rtmpLabel" class="rtmp-label">RTMP</span>
       <code id="rtmpUrl"></code>
       <button id="copyRtmp" class="ghost" type="button">复制</button>
+      <button id="logBtn" class="ghost" type="button">日志</button>
     </div>
     <div id="rec" class="rtmp hidden">
       <span class="rtmp-label">录制</span>
@@ -71,6 +72,14 @@
       <button class="cmd" type="button" data-cmd="open">张嘴</button>
     </div>
   </section>
+
+  <div id="logBox" class="log-box hidden">
+    <pre id="logText"></pre>
+    <div class="log-actions">
+      <button id="logCopy" class="ghost" type="button">复制</button>
+      <button id="logClose" class="ghost" type="button">关闭</button>
+    </div>
+  </div>
 
   <script src="/runtime.js"></script>
   <script type="module" src="/receiver.js"></script>

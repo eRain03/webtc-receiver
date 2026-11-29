@@ -23,6 +23,7 @@ fn main() {
 
     let args: Vec<String> = std::env::args().collect();
     let no_window = args.iter().any(|arg| arg == "--no-window");
+    let browser_mode = args.iter().any(|arg| arg == "--browser");
     let ws = arg_value(&args, "--server").unwrap_or_else(mediamtx::default_server);
 
     let manager = Arc::new(Manager::new());
@@ -52,9 +53,13 @@ fn main() {
 
     if no_window {
         // 无窗口模式：只为本地调试/自动化用
-        loop {
-            std::thread::sleep(Duration::from_secs(3600));
-        }
+        park();
+    }
+
+    if browser_mode {
+        // 兼容模式：不用内嵌 WebView，直接交给系统浏览器
+        open_browser(&url);
+        park();
     }
 
     run_window(&url, manager);
