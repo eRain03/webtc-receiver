@@ -21,6 +21,7 @@ jobs:
           $url = "https://github.com/bluenviron/mediamtx/releases/download/v$version/mediamtx_v${version}_windows_amd64.zip"
           Invoke-WebRequest -Uri $url -OutFile mediamtx.zip
           Expand-Archive mediamtx.zip -DestinationPath mediamtx -Force
+          New-Item -ItemType Directory -Force vendor | Out-Null
           Copy-Item mediamtx/mediamtx.exe vendor/mediamtx.bin -Force
           Get-Item vendor/mediamtx.bin | Select-Object Name, Length
 
