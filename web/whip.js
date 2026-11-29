@@ -77,9 +77,10 @@ function codecOf(sdp) {
 }
 
 export class WhipPublisher {
-  constructor({ url = '/whip', onState } = {}) {
+  constructor({ url = '/whip', onState, onProgress } = {}) {
     this.url = url;
     this.onState = onState;
+    this.onProgress = onProgress;
     this.pc = null;
     this.location = null;
     this.stopped = false;
@@ -132,12 +133,40 @@ export class WhipPublisher {
 
     this.location = response.headers.get('Location');
     await pc.setRemoteDescription({ type: 'answer', sdp: await response.text() });
+    this.watchProgress();
     return this;
+  }
+
+  // 推流侧的实际帧率，面板上要能看见"到底有没有编出画面"
+  watchProgress() {
+    if (this.progressTimer) return;
+    const tick = async () => {
+      if (this.stopped || !this.pc) return;
+      try {
+        let fps = 0;
+        let frames = 0;
+        let width = 0;
+        let height = 0;
+        for (const r of (await this.pc.getStats()).values()) {
+          if (r.type === 'outbound-rtp' && r.kind === 'video') {
+            fps = Math.round(r.framesPerSecond || 0);
+            frames = r.framesEncoded || 0;
+            width = r.frameWidth || 0;
+            height = r.frameHeight || 0;
+          }
+        }
+        this.onProgress?.({ fps, frames, width, height });
+      } catch {}
+      if (!this.stopped) this.progressTimer = setTimeout(tick, 1000);
+    };
+    tick();
   }
 
   async stop() {
     if (this.stopped) return;
     this.stopped = true;
+    clearTimeout(this.progressTimer);
+    this.progressTimer = 0;
 
     const location = this.location;
     this.location = null;

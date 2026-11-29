@@ -356,6 +356,11 @@ async function togglePush() {
       onState: (state) => {
         if (publisher === p) setPushState(state);
       },
+      onProgress: (progress) => {
+        if (publisher !== p || !progress) return;
+        const size = progress.width ? `${progress.width}x${progress.height}` : '';
+        ui.rtmpLabel.textContent = ['RTMP', p.codec, size, `${progress.fps}fps`].filter(Boolean).join(' · ');
+      },
     });
     publisher = p;
     await p.start(ui.remote.srcObject);
