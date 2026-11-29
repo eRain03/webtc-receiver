@@ -1,8 +1,22 @@
 // 单向视频：发送端出摄像头画面，接听端只看。
 // 单次 offer/answer + trickle ICE，不重协商。
 
+const TURN_USER = 'webtc';
+const TURN_PASS = 'UnderwoodTurn2026';
+
+// 公网 TURN 中转：两端都在 NAT/运营商 CGNAT 后面时靠它接通
 const ICE = {
-  iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }],
+  iceServers: [
+    { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+    {
+      urls: [
+        'turn:webrtc.erain.xin:3478?transport=udp',
+        'turn:webrtc.erain.xin:3478?transport=tcp',
+      ],
+      username: TURN_USER,
+      credential: TURN_PASS,
+    },
+  ],
   bundlePolicy: 'max-bundle',
   iceCandidatePoolSize: 6,
 };
