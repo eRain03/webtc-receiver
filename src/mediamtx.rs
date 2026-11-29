@@ -81,8 +81,8 @@ impl Manager {
 
         // 等 WHIP 端口起来
         let endpoint = Endpoint {
-            whip: format!("http://127.0.0.1:{whip_port}/live/whip"),
-            rtmp: format!("rtmp://127.0.0.1:{rtmp_port}/live"),
+            whip: format!("http://127.0.0.1:{whip_port}/live/stream/whip"),
+            rtmp: format!("rtmp://127.0.0.1:{rtmp_port}/live/stream"),
         };
         let address = format!("127.0.0.1:{whip_port}");
         let deadline = Instant::now() + Duration::from_secs(8);

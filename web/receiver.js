@@ -18,6 +18,7 @@ const ui = {
   lobby: $('#lobby'),
   call: $('#call'),
   viewer: $('#viewer'),
+  area: $('#area'),
   create: $('#create'),
   cancel: $('#cancel'),
   hangup: $('#hangup'),
@@ -142,6 +143,25 @@ function applyServer(value) {
 }
 
 /* ---------- 遮罩 ---------- */
+
+
+const CARD_RATIO = 4 / 3;
+const CARD_INSET = 14;
+
+// 卡片固定 4:3 并居中，两端取景一致，遮罩才对得上
+function fitCard() {
+  const area = ui.area.getBoundingClientRect();
+  if (!area.width || !area.height) return;
+  let width = area.width - CARD_INSET * 2;
+  let height = width / CARD_RATIO;
+  const maxHeight = area.height - CARD_INSET * 2;
+  if (height > maxHeight) {
+    height = maxHeight;
+    width = height * CARD_RATIO;
+  }
+  ui.viewer.style.width = `${Math.floor(width)}px`;
+  ui.viewer.style.height = `${Math.floor(height)}px`;
+}
 
 function renderMask() {
   const { left, top, size } = maskToBox(ui.remote, mask, false);
@@ -369,7 +389,10 @@ function show(name, message = '') {
     ui.create.disabled = false;
   }
   if (name === 'lobby') ui.lobbyMsg.textContent = message || '在发送端输入此码';
-  if (name === 'call') requestAnimationFrame(renderMask);
+  if (name === 'call') requestAnimationFrame(() => {
+    fitCard();
+    renderMask();
+  });
 }
 
 function send(msg) {
@@ -527,7 +550,12 @@ ui.hangup.addEventListener('click', () => {
 
 ui.remote.addEventListener('loadedmetadata', renderMask);
 ui.remote.addEventListener('resize', renderMask);
-new ResizeObserver(renderMask).observe(ui.viewer);
+new ResizeObserver(() => {
+  fitCard();
+  renderMask();
+}).observe(ui.area);
+
+fitCard();
 
 if (sessionStorage.getItem('webtc-auth') === '1') start();
 else ui.pw.focus();
