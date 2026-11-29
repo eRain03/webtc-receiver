@@ -2,11 +2,15 @@ use std::sync::Arc;
 
 use tiny_http::{Header, Method, Request, Response};
 
+use std::io::Read;
+
 use crate::assets;
 use crate::mediamtx::Manager;
+use crate::record::Recorder;
 
 pub struct Runtime {
     pub ws: String,
+    pub recorder: Arc<Recorder>,
 }
 
 pub fn serve(server: tiny_http::Server, manager: Arc<Manager>, runtime: Runtime) {
@@ -15,11 +19,15 @@ pub fn serve(server: tiny_http::Server, manager: Arc<Manager>, runtime: Runtime)
     }
 }
 
-fn handle(request: Request, manager: &Manager, runtime: &Runtime) {
+fn handle(mut request: Request, manager: &Manager, runtime: &Runtime) {
     let method = request.method().clone();
-    let url = request.url().to_string();
+    let raw = request.url().to_string();
+    let (path, query) = match raw.split_once('?') {
+        Some((path, query)) => (path, query),
+        None => (raw.as_str(), ""),
+    };
 
-    match (method, url.as_str()) {
+    match (method, path) {
         (Method::Get, "/") => text(request, "text/html; charset=utf-8", assets::INDEX),
         (Method::Get, "/style.css") => text(request, "text/css; charset=utf-8", assets::STYLE),
         (Method::Get, "/receiver.js") => text(request, "text/javascript; charset=utf-8", assets::RECEIVER_JS),
@@ -38,6 +46,51 @@ fn handle(request: Request, manager: &Manager, runtime: &Runtime) {
             ),
             Err(error) => json(request, 500, serde_json::json!({ "error": error }).to_string()),
         },
+        (Method::Post, "/api/record/start") => {
+            let ext = query_param(query, "ext").unwrap_or("webm");
+            let name = query_param(query, "name").unwrap_or("");
+            match runtime.recorder.start(ext, name) {
+                Ok(path) => json(
+                    request,
+                    200,
+                    serde_json::json!({ "path": path.display().to_string() }).to_string(),
+                ),
+                Err(error) => json(request, 500, serde_json::json!({ "error": error }).to_string()),
+            }
+        }
+        (Method::Post, "/api/record/chunk") => {
+            let mut body = Vec::new();
+            let read = {
+                let mut reader = request.as_reader();
+                reader.take(64 * 1024 * 1024).read_to_end(&mut body).is_ok()
+            };
+            if !read {
+                return json(request, 400, "{\"error\":\"读取失败\"}".to_string());
+            }
+            match runtime.recorder.append(&body) {
+                Ok(bytes) => json(request, 200, serde_json::json!({ "bytes": bytes }).to_string()),
+                Err(error) => json(request, 400, serde_json::json!({ "error": error }).to_string()),
+            }
+        }
+        (Method::Post, "/api/record/stop") => {
+            let (path, bytes) = runtime.recorder.stop();
+            match path {
+                Some(path) => json(
+                    request,
+                    200,
+                    serde_json::json!({ "path": path.display().to_string(), "bytes": bytes }).to_string(),
+                ),
+                None => json(request, 400, "{\"error\":\"当前没有在录制\"}".to_string()),
+            }
+        }
+        (Method::Get, "/api/record/status") => {
+            let path = runtime.recorder.current();
+            let body = match path {
+                Some(path) => serde_json::json!({ "recording": true, "path": path.display().to_string() }),
+                None => serde_json::json!({ "recording": false }),
+            };
+            json(request, 200, body.to_string())
+        }
         (Method::Post, "/api/stop") => {
             manager.stop();
             json(request, 200, "{\"ok\":true}".to_string());
@@ -67,6 +120,13 @@ fn json(request: Request, status: u16, body: String) {
         .with_header(header("content-type", "application/json; charset=utf-8"))
         .with_header(header("cache-control", "no-store"));
     let _ = request.respond(response);
+}
+
+fn query_param<'a>(query: &'a str, key: &str) -> Option<&'a str> {
+    query.split('&').find_map(|pair| {
+        let (name, value) = pair.split_once('=')?;
+        if name == key { Some(value) } else { None }
+    })
 }
 
 fn header(name: &str, value: &str) -> Header {

@@ -38,6 +38,11 @@ const ui = {
   rtmp: $('#rtmp'),
   rtmpUrl: $('#rtmpUrl'),
   copyRtmp: $('#copyRtmp'),
+  record: $('#record'),
+  recordLabel: $('#recordLabel'),
+  rec: $('#rec'),
+  recPath: $('#recPath'),
+  copyRec: $('#copyRec'),
 };
 
 const END_TEXT = {
@@ -365,6 +370,125 @@ async function togglePush() {
   }
 }
 
+
+/* ---------- 本地录制（只录原始流，不含遮罩） ---------- */
+
+let recording = null;
+let recTimer = 0;
+let chunkQueue = Promise.resolve();
+
+function stamp() {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+}
+
+function pickMime() {
+  const candidates = [
+    'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+    'video/mp4;codecs=avc1',
+    'video/webm;codecs=h264,opus',
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
+    'video/webm',
+  ];
+  if (!window.MediaRecorder) return '';
+  for (const mime of candidates) if (MediaRecorder.isTypeSupported(mime)) return mime;
+  return '';
+}
+
+function setRecordState(state, text) {
+  ui.record.classList.toggle('rec', state === 'rec');
+  ui.recordLabel.textContent = text || (state === 'rec' ? '录制中' : '录制');
+  ui.record.setAttribute('aria-pressed', String(state === 'rec'));
+}
+
+function showRec(path) {
+  ui.recPath.textContent = path || '';
+  ui.rec.classList.toggle('hidden', !path);
+  ui.copyRec.textContent = '复制';
+}
+
+function recTick() {
+  if (!recording) return;
+  const seconds = Math.floor((Date.now() - recording.started) / 1000);
+  const mm = String(Math.floor(seconds / 60)).padStart(2, '0');
+  const ss = String(seconds % 60).padStart(2, '0');
+  ui.recordLabel.textContent = `录制中 ${mm}:${ss}`;
+  recTimer = setTimeout(recTick, 500);
+}
+
+async function startRecord() {
+  const stream = ui.remote.srcObject;
+  if (!stream) return;
+  const mime = pickMime();
+  if (!mime) {
+    setRecordState('off', '不支持录制');
+    return;
+  }
+  const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
+  try {
+    const info = await api(`/api/record/start?ext=${ext}&name=${stamp()}`, 'POST');
+    const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4_000_000 });
+    recording = { recorder, path: info.path, started: Date.now() };
+    recorder.ondataavailable = (event) => {
+      const blob = event.data;
+      if (!blob || !blob.size) return;
+      chunkQueue = chunkQueue
+        .then(() => fetch('/api/record/chunk', { method: 'POST', body: blob }))
+        .catch(() => {});
+    };
+    recorder.start(1000);
+    showRec('');
+    setRecordState('rec');
+    recTick();
+  } catch (err) {
+    recording = null;
+    setRecordState('off', '录制失败');
+    console.warn('[record]', err);
+  }
+}
+
+async function stopRecord() {
+  const current = recording;
+  recording = null;
+  clearTimeout(recTimer);
+  setRecordState('off');
+  if (!current) return;
+  await new Promise((resolve) => {
+    current.recorder.onstop = resolve;
+    try {
+      current.recorder.stop();
+    } catch {
+      resolve();
+    }
+  });
+  await chunkQueue;
+  try {
+    const info = await api('/api/record/stop', 'POST');
+    showRec(info.path);
+  } catch (err) {
+    console.warn('[record]', err);
+  }
+}
+
+async function toggleRecord() {
+  if (recording) await stopRecord();
+  else await startRecord();
+}
+
+ui.record.addEventListener('click', toggleRecord);
+
+ui.copyRec.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(ui.recPath.textContent);
+    ui.copyRec.textContent = '已复制';
+    setTimeout(() => { ui.copyRec.textContent = '复制'; }, 1200);
+  } catch {
+    ui.copyRec.textContent = '复制失败';
+  }
+});
+
 ui.push.addEventListener('click', togglePush);
 
 ui.copyRtmp.addEventListener('click', async () => {
@@ -505,6 +629,7 @@ async function startCall() {
 }
 
 function endCall() {
+  void stopRecord();
   void stopPublish(true);
   if (link) {
     link.close();

@@ -44,6 +44,9 @@
       <div id="mask" class="mask"><span class="mask-handle" title="拖动缩放"></span></div>
       <div id="badge" class="badge">连接中</div>
       <div class="topbar">
+        <button id="record" class="push" type="button" aria-pressed="false">
+          <span class="dot"></span><span id="recordLabel">录制</span>
+        </button>
         <button id="push" class="push" type="button" aria-pressed="false">
           <span class="dot"></span><span id="pushLabel">推流</span>
         </button>
@@ -56,6 +59,11 @@
       <span class="rtmp-label">RTMP</span>
       <code id="rtmpUrl"></code>
       <button id="copyRtmp" class="ghost" type="button">复制</button>
+    </div>
+    <div id="rec" class="rtmp hidden">
+      <span class="rtmp-label">录制</span>
+      <code id="recPath"></code>
+      <button id="copyRec" class="ghost" type="button">复制</button>
     </div>
     <div id="controls" class="controls">
       <button class="cmd" type="button" data-cmd="left">左摇头</button>

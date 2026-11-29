@@ -19,16 +19,16 @@ function iceGathered(pc) {
   });
 }
 
-// H.264 优先，OBS / MediaMTX 兼容面最宽；不支持就保持浏览器默认
+// 推流只用 H.264；浏览器没有 H.264 就保持默认
 function preferH264(pc) {
   try {
     const caps = RTCRtpSender.getCapabilities('video');
     if (!caps || !caps.codecs) return;
-    const rank = (codec) => (codec.mimeType === 'video/H264' ? 0 : codec.mimeType === 'video/VP8' ? 1 : 2);
-    const codecs = [...caps.codecs].sort((a, b) => rank(a) - rank(b));
+    const h264 = caps.codecs.filter((codec) => codec.mimeType === 'video/H264');
+    if (!h264.length) return;
     for (const transceiver of pc.getTransceivers()) {
       const track = transceiver.sender.track;
-      if (track && track.kind === 'video') transceiver.setCodecPreferences(codecs);
+      if (track && track.kind === 'video') transceiver.setCodecPreferences(h264);
     }
   } catch {
     /* 老浏览器不支持，忽略 */

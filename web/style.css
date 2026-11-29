@@ -365,6 +365,11 @@ input {
 .push.error { color: var(--danger); }
 .push.error .dot { background: var(--danger); }
 
+.push.rec { color: var(--danger); }
+.push.rec .dot { background: var(--danger); box-shadow: 0 0 0 3px rgba(229, 72, 77, 0.18); }
+
+.topbar { flex-wrap: wrap; justify-content: flex-end; }
+
 .hangup {
   appearance: none;
   border: 0;

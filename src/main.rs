@@ -2,6 +2,7 @@
 
 mod assets;
 mod mediamtx;
+mod record;
 mod server;
 
 use std::sync::Arc;
@@ -15,6 +16,7 @@ fn main() {
     let ws = arg_value(&args, "--server").unwrap_or_else(mediamtx::default_server);
 
     let manager = Arc::new(Manager::new());
+    let recorder = Arc::new(record::Recorder::new());
 
     let http = match tiny_http::Server::http("127.0.0.1:0") {
         Ok(server) => server,
@@ -34,7 +36,7 @@ fn main() {
 
     {
         let manager = manager.clone();
-        let runtime = server::Runtime { ws };
+        let runtime = server::Runtime { ws, recorder };
         std::thread::spawn(move || server::serve(http, manager, runtime));
     }
 

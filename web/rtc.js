@@ -44,6 +44,23 @@ function capture() {
   });
 }
 
+// 通话链路只用 H.264；浏览器没有 H.264 就保持默认
+function preferH264(pc) {
+  try {
+    const caps = RTCRtpSender.getCapabilities('video');
+    if (!caps || !caps.codecs) return;
+    const h264 = caps.codecs.filter((codec) => codec.mimeType === 'video/H264');
+    if (!h264.length) return;
+    for (const transceiver of pc.getTransceivers()) {
+      const senderKind = transceiver.sender.track && transceiver.sender.track.kind;
+      const receiverKind = transceiver.receiver.track && transceiver.receiver.track.kind;
+      if ((senderKind || receiverKind) === 'video') transceiver.setCodecPreferences(h264);
+    }
+  } catch {
+    /* 老浏览器不支持，忽略 */
+  }
+}
+
 // 发送侧：限码率 + 保帧率，牺牲清晰度换低延迟。
 async function tuneOutbound(pc) {
   for (const sender of pc.getSenders()) {
@@ -128,11 +145,13 @@ export class Link {
     if (this.mode === 'send') {
       this.stream = await capture();
       for (const track of this.stream.getTracks()) pc.addTrack(track, this.stream);
+      preferH264(pc);
       this.onLocal?.(this.stream);
     } else {
       // 接收端不采集任何设备，只声明两条收流方向
       pc.addTransceiver('video', { direction: 'recvonly' });
       pc.addTransceiver('audio', { direction: 'recvonly' });
+      preferH264(pc);
     }
 
     // 媒体就绪后才对外暴露 pc：此前的信令留在 pending，避免 offer 在 addTrack 之前被应答

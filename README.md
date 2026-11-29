@@ -32,6 +32,22 @@
 
 通话画面是一张固定 4:3 的圆角卡片，视频用 `object-fit: cover` 填满，不再有左右黑边；两端用同一比例裁切，所以接听端拖动的遮罩圈在手机上行完全对得上（坐标是按视频帧归一化后同步的）。
 
+## 录制（只在本机）
+
+接收端通话界面右上角「录制」→ 再点一次停止，**一次录制一个文件**，存在本机：
+
+- Windows：`%USERPROFILE%\Videos\webtc-recordings\webtc-YYYYMMDD-HHMMSS.mp4`
+- Linux / macOS：`~/Videos/webtc-recordings/`，没有 Videos 目录就放家目录
+
+优先 MP4（H.264 + Opus）；浏览器不支持 avc1 录制时退回 WebM。停止后界面上会显示完整路径，可一键复制。
+
+**录制和推流都不含白色圆圈遮罩**：两者都直接取 `RTCPeerConnection` 收到的原始 `MediaStream`，遮罩只是 DOM 上的引导层，永远进不了流。
+
+## 编码
+
+- 通话链路和 WHIP 推流都强制 **H.264**（`setCodecPreferences`，浏览器没有 H.264 时才回退默认）。
+- RTMP 输出因此固定是 H.264，OBS/ffmpeg 兼容性最好。
+
 ## 端口怎么挑的
 
 不写死端口，每次推流现场挑：`127.0.0.1:0` 让系统分配一个当前没人用的 TCP 端口，UDP 同理，然后写进临时目录的 `mediamtx.yml`。所以
