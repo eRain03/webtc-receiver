@@ -491,3 +491,8 @@ input {
 }
 
 .server-input:focus { border-color: var(--accent); }
+
+@media (max-width: 420px) {
+  .push { min-width: 0; padding: 7px 11px; font-size: 11px; }
+  .hangup { padding: 7px 12px; font-size: 11px; }
+}
