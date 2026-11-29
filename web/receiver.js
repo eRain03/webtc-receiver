@@ -5,12 +5,14 @@ import { WhipPublisher } from '/whip.js';
 const $ = (sel) => document.querySelector(sel);
 
 const RUNTIME = window.WEBTC || {};
+const VERSION = RUNTIME.version || '';
 const GATE_HASH = '08348093b3d8e0b35e570fe8ff3d8a0695dc4eeeaa8a2b3bcf78d99b481558b1';
 
 const ui = {
   gate: $('#gate'),
   gateMsg: $('#gateMsg'),
   pw: $('#pw'),
+  ver: $('#ver'),
   enter: $('#enter'),
   home: $('#home'),
   lobby: $('#lobby'),
@@ -496,6 +498,7 @@ ui.serverInput.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') applyServer(ui.serverInput.value);
 });
 
+ui.ver.textContent = VERSION ? `v${VERSION}` : '';
 ui.enter.addEventListener('click', unlock);
 ui.pw.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') unlock();

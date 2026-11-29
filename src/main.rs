@@ -64,7 +64,7 @@ fn run_window(url: &str, manager: Arc<Manager>) {
     let event_loop = tao::event_loop::EventLoop::new();
 
     let window = match tao::window::WindowBuilder::new()
-        .with_title("接听端")
+        .with_title(concat!("接听端 v", env!("CARGO_PKG_VERSION")))
         .with_inner_size(tao::dpi::LogicalSize::new(1180.0, 860.0))
         .build(&event_loop)
     {

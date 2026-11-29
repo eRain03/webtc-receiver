@@ -27,7 +27,7 @@ fn handle(request: Request, manager: &Manager, runtime: &Runtime) {
         (Method::Get, "/mask.js") => text(request, "text/javascript; charset=utf-8", assets::MASK_JS),
         (Method::Get, "/whip.js") => text(request, "text/javascript; charset=utf-8", assets::WHIP_JS),
         (Method::Get, "/runtime.js") => {
-            let script = format!("window.WEBTC = {};\n", serde_json::json!({ "ws": runtime.ws }));
+            let script = format!("window.WEBTC = {};\n", serde_json::json!({ "ws": runtime.ws, "version": env!("CARGO_PKG_VERSION") }));
             text(request, "text/javascript; charset=utf-8", &script)
         }
         (Method::Post, "/api/publish") => match manager.start() {
