@@ -35,6 +35,47 @@ function preferH264(pc) {
   }
 }
 
+
+// 兜底：setCodecPreferences 在某些 WebView 上不生效时，直接从 offer 里删掉非 H.264 的视频负载
+function narrowToH264(sdp) {
+  const lines = sdp.split('\r\n');
+  const mIndex = lines.findIndex((line) => line.startsWith('m=video '));
+  if (mIndex < 0) return sdp;
+
+  const head = lines[mIndex].split(' ');
+  const payloads = head.slice(3);
+  const names = new Map();
+  for (const line of lines) {
+    const match = /^a=rtpmap:(\d+) ([^/\s]+)\//.exec(line);
+    if (match) names.set(match[1], match[2]);
+  }
+
+  const keep = new Set(payloads.filter((pt) => names.get(pt) === 'H264'));
+  if (keep.size === 0 || keep.size === payloads.length) return sdp;
+
+  for (const line of lines) {
+    const match = /^a=fmtp:(\d+) apt=(\d+)/.exec(line);
+    if (match && keep.has(match[2])) keep.add(match[1]);
+  }
+
+  lines[mIndex] = [...head.slice(0, 3), ...payloads.filter((pt) => keep.has(pt))].join(' ');
+  return lines
+    .filter((line) => {
+      const match = /^a=(?:rtpmap|fmtp|rtcp-fb|rtcp-fb-trr-int):(\d+)\s/.exec(line);
+      return match ? keep.has(match[1]) : true;
+    })
+    .join('\r\n');
+}
+
+// 从本地描述里读出 m=video 用的编码
+function codecOf(sdp) {
+  const video = sdp.split('m=video ')[1];
+  if (!video) return '';
+  const payload = video.split('\r\n')[0].split(' ').slice(3)[0];
+  const match = new RegExp(`a=rtpmap:${payload} ([^/\\s]+)/`).exec(sdp);
+  return match ? match[1] : '';
+}
+
 export class WhipPublisher {
   constructor({ url = '/whip', onState } = {}) {
     this.url = url;
@@ -60,7 +101,10 @@ export class WhipPublisher {
       if (state === 'failed' || state === 'disconnected') this.onState?.('error');
     };
 
-    await pc.setLocalDescription(await pc.createOffer());
+    const offer = await pc.createOffer();
+    offer.sdp = narrowToH264(offer.sdp || '');
+    await pc.setLocalDescription(offer);
+    this.codec = codecOf(pc.localDescription ? pc.localDescription.sdp : offer.sdp || '');
     await iceGathered(pc);
 
     const response = await fetch(this.url, {

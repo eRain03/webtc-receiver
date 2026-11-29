@@ -36,6 +36,7 @@ const ui = {
   serverInput: $('#serverInput'),
   serverSave: $('#serverSave'),
   rtmp: $('#rtmp'),
+  rtmpLabel: $('#rtmpLabel'),
   rtmpUrl: $('#rtmpUrl'),
   copyRtmp: $('#copyRtmp'),
   record: $('#record'),
@@ -302,8 +303,9 @@ function setPushState(state) {
   ui.push.setAttribute('aria-pressed', String(state === 'live' || state === 'starting' || state === 'connecting'));
 }
 
-function showRtmp(url) {
+function showRtmp(url, codec = '') {
   ui.rtmpUrl.textContent = url || '';
+  ui.rtmpLabel.textContent = codec ? `RTMP · ${codec}` : 'RTMP';
   ui.rtmp.classList.toggle('hidden', !url);
   ui.copyRtmp.textContent = '复制';
 }
@@ -358,7 +360,8 @@ async function togglePush() {
     await p.start(ui.remote.srcObject);
     if (publisher !== p) return;
     setPushState('live');
-    showRtmp(info.rtmp || '');
+    console.info('[push] codec', p.codec);
+    showRtmp(info.rtmp || '', p.codec || '');
   } catch (err) {
     const current = publisher;
     publisher = null;
