@@ -15,14 +15,17 @@
 
 ## 接听服务器
 
-程序只负责接听端，建码/信令还是那台 Node 服务。地址按这个顺序取：
+程序只负责接听端，建码/信令是另一台 Node 服务（线上：`wss://webrtc.erain.xin/ws`）。地址按这个顺序取：
 
-1. 命令行 `--server ws://host:8787/ws`
-2. 环境变量 `WEBTC_SERVER`
-3. 同目录 `config.json` 的 `{"server": "..."}`
-4. 默认 `ws://127.0.0.1:8788/ws`（服务就在本机时开箱即用）
+1. 程序里填的（连不上时首页会弹出地址框，保存在 localStorage）
+2. 命令行 `--server wss://host/ws`
+3. 环境变量 `WEBTC_SERVER`
+4. 同目录 `config.json` 的 `{"server": "..."}`
+5. 默认 `wss://webrtc.erain.xin/ws`
 
-`wss://` 的话证书必须是设备信任的（自签名证书 WebView2 会直接拒握手）。
+连不上不会只转圈：界面直接显示当前地址和输入框，改完点「保存并重连」，不用改文件重启。
+
+`wss://` 的证书必须是系统信任的（自签名证书 WebView2 会直接拒绝握手），线上用 Let's Encrypt 签的就没问题。
 
 ## 端口怎么挑的
 

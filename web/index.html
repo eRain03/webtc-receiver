@@ -20,6 +20,14 @@
   <main id="home" class="stage hidden">
     <button id="create" class="primary" type="button">创建通话</button>
     <p id="homeMsg" class="note"></p>
+    <div id="serverBox" class="server-box hidden">
+      <p class="note">接听服务器地址</p>
+      <div class="server-row">
+        <input id="serverInput" class="server-input" type="text" spellcheck="false"
+               placeholder="wss://webrtc.erain.xin/ws" aria-label="接听服务器地址" />
+        <button id="serverSave" class="ghost" type="button">保存并重连</button>
+      </div>
+    </div>
   </main>
 
   <main id="lobby" class="stage hidden">

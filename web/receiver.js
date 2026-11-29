@@ -29,6 +29,9 @@ const ui = {
   controls: $('#controls'),
   push: $('#push'),
   pushLabel: $('#pushLabel'),
+  serverBox: $('#serverBox'),
+  serverInput: $('#serverInput'),
+  serverSave: $('#serverSave'),
   rtmp: $('#rtmp'),
   rtmpUrl: $('#rtmpUrl'),
   copyRtmp: $('#copyRtmp'),
@@ -56,6 +59,12 @@ let queued = false;
 
 let publisher = null;
 let mediaRunning = false;
+
+const SERVER_KEY = 'webtc-server';
+let wsUrl = localStorage.getItem(SERVER_KEY) || RUNTIME.ws || '';
+let failures = 0;
+let everOpen = false;
+let serverBoxShown = false;
 
 /* ---------- 密码门 ---------- */
 
@@ -88,11 +97,45 @@ async function unlock() {
 function start() {
   ui.gate.classList.add('hidden');
   ui.home.classList.remove('hidden');
-  if (!RUNTIME.ws) {
-    ui.homeMsg.textContent = '未配置接听服务器地址';
-    ui.create.disabled = true;
+  if (!wsUrl) {
+    ui.homeMsg.textContent = '请填写接听服务器地址';
+    setServerBox(true);
     return;
   }
+  connect();
+}
+
+function setServerBox(visible) {
+  if (visible && !serverBoxShown) {
+    ui.serverBox.classList.remove('hidden');
+    ui.serverInput.value = wsUrl || '';
+    ui.serverInput.focus();
+    ui.serverInput.select();
+  }
+  if (!visible) ui.serverBox.classList.add('hidden');
+  serverBoxShown = visible;
+}
+
+function applyServer(value) {
+  const next = String(value || '').trim();
+  if (!/^wss?:\/\/\S+$/i.test(next)) {
+    ui.homeMsg.textContent = '地址要以 ws:// 或 wss:// 开头';
+    return;
+  }
+  wsUrl = next;
+  localStorage.setItem(SERVER_KEY, next);
+  failures = 0;
+  retry = 0;
+  everOpen = false;
+  serverBoxShown = false;
+  setServerBox(false);
+  if (ws) {
+    const old = ws;
+    ws = null;
+    try { old.close(); } catch {}
+  }
+  if (link) endCall();
+  show('home', '正在连接…');
   connect();
 }
 
@@ -332,12 +375,23 @@ function send(msg) {
 }
 
 function connect() {
-  const sock = new WebSocket(RUNTIME.ws);
+  let sock;
+  try {
+    sock = new WebSocket(wsUrl);
+  } catch (err) {
+    ui.homeMsg.textContent = `地址无效：${wsUrl}`;
+    setServerBox(true);
+    return;
+  }
   ws = sock;
 
   sock.onopen = () => {
     retry = 0;
-    if (view === 'home' && ui.homeMsg.textContent.includes('重连')) ui.homeMsg.textContent = '';
+    failures = 0;
+    everOpen = true;
+    setServerBox(false);
+    ui.create.disabled = false;
+    if (view === 'home') ui.homeMsg.textContent = '';
     if (wantCreate) {
       wantCreate = false;
       send({ t: 'create' });
@@ -359,7 +413,10 @@ function connect() {
     ws = null;
     if (link) endCall();
     wantCreate = false;
-    show('home', '连接已断开，正在重连…');
+    failures += 1;
+    const stuck = !everOpen || failures >= 2;
+    show('home', stuck ? `连不上 ${wsUrl}` : '连接已断开，正在重连…');
+    if (stuck) setServerBox(true);
     setTimeout(connect, Math.min(1000 * ++retry, 5000));
   };
 }
@@ -433,6 +490,11 @@ function endCall() {
   drag = null;
   resetOverlay();
 }
+
+ui.serverSave.addEventListener('click', () => applyServer(ui.serverInput.value));
+ui.serverInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') applyServer(ui.serverInput.value);
+});
 
 ui.enter.addEventListener('click', unlock);
 ui.pw.addEventListener('keydown', (event) => {

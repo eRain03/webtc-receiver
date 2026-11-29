@@ -134,7 +134,7 @@ pub fn default_server() -> String {
     if let Some(value) = config_file() {
         return value;
     }
-    "ws://127.0.0.1:8788/ws".to_string()
+    "wss://webrtc.erain.xin/ws".to_string()
 }
 
 fn config_file() -> Option<String> {
