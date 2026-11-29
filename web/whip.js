@@ -109,9 +109,18 @@ export class WhipPublisher {
     };
 
     const offer = await pc.createOffer();
-    offer.sdp = narrowToH264(offer.sdp || '');
+    const narrowed = narrowToH264(offer.sdp || '');
+    this.codec = codecOf(narrowed);
+
+    // 不回退：推流必须是 H.264，浏览器编码不了就直接报错
+    if (this.codec !== 'H264') {
+      pc.close();
+      this.pc = null;
+      throw new Error(`浏览器不能编码 H.264（可用：${this.caps.join(' / ') || '未知'}）`);
+    }
+
+    offer.sdp = narrowed;
     await pc.setLocalDescription(offer);
-    this.codec = codecOf(pc.localDescription ? pc.localDescription.sdp : offer.sdp || '');
     await iceGathered(pc);
 
     const response = await fetch(this.url, {

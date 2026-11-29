@@ -367,9 +367,11 @@ async function togglePush() {
     const current = publisher;
     publisher = null;
     if (current) await current.stop();
-    showRtmp('');
     await killMedia();
     setPushState('error');
+    ui.rtmpLabel.textContent = '推流失败';
+    ui.rtmpUrl.textContent = (err && err.message) || '未知错误';
+    ui.rtmp.classList.remove('hidden');
     console.warn('[push]', err);
   }
 }
